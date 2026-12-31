@@ -1083,6 +1083,10 @@
 /* ============================= STATE ============================= */
 const LS_KEY = 'stockroom_tracker_v3';
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxub0ELWlTtl-_6WWQLMd_wJDTD3_WbBs6XGdxuKErgDsaRuC_p2cF7mRKC7Lv-5jOyPg/exec';
+// Where the two new apps live. Fill these in once they're deployed (full URL
+// including https:// and the repo path). While a value is blank, its button
+// in Settings stays hidden.
+const HANDOFF_URLS = { clothes: 'https://tcgoperation.github.io/Stockroom_Clothes/', souvenirs: 'https://pwgoperations.github.io/Stockroom-Souvenirs/' };
 const LOCS = [{code:'T',name:'Tangle'},{code:'P',name:'Parkway'},{code:'B',name:'Bears'}];
 const SIZES = ['XS','S','M','L','XL','XXL','XXXL'];
 const SIZE_COLORS = {
@@ -1395,6 +1399,22 @@ function loadState(){
   return { apiUrl: DEFAULT_API_URL, uiScale: 1, defaultTab: 'display', gridColsByTab: { display:4, storage:4, resupply:4, edit:4, request:4 }, typeOrder: null }; // falls back to the baked-in URL if nothing saved (or it got cleared)
 }
 function saveState(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+// One-tap move to a new app: opens it with this device's approval token and
+// settings in the URL hash (never sent to any server). The new app stores the
+// token, applies the settings, and strips the hash from the address bar.
+function handoffTo(which){
+  const url = HANDOFF_URLS[which];
+  if(!url) return;
+  try{
+    const payload = { v:1, token:getDeviceToken(), settings:{
+      uiScale:state.uiScale, defaultTab:state.defaultTab, deviceLocation:state.deviceLocation,
+      hapticsEnabled:state.hapticsEnabled, language:state.language,
+      gridColsByTab:state.gridColsByTab, typeOrder:state.typeOrder
+    }};
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    window.location.href = url.split('#')[0] + '#h=' + b64;
+  }catch(e){ toast('Could not start the move: ' + e.message, true); }
+}
 
 /* ============================= DEVICE APPROVAL ============================= */
 // Each device generates its own random token once and keeps it in
@@ -5248,6 +5268,15 @@ function openSettings(){
       </div>
       <div class="desc" style="margin-top:6px;margin-bottom:0;">${t('defaultTabDesc')}</div>
     </div>
+    ${(HANDOFF_URLS.clothes || HANDOFF_URLS.souvenirs) ? `
+    <div class="field">
+      <label>Moving to new apps</label>
+      <div class="desc" style="margin:0 0 8px;">Opens the new app with this device already approved and your settings carried over.</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        ${HANDOFF_URLS.clothes ? `<button type="button" class="btn btn-primary" onclick="handoffTo('clothes')">Open Stockroom Clothes</button>` : ''}
+        ${HANDOFF_URLS.souvenirs ? `<button type="button" class="btn btn-primary" onclick="handoffTo('souvenirs')">Open Stockroom Souvenirs</button>` : ''}
+      </div>
+    </div>` : ''}
     <div class="field" id="urlFieldContainer">
       <label>${t('apiUrlLabel')}</label>
       ${urlFieldUnlocked
